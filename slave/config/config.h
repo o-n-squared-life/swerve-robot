@@ -62,6 +62,24 @@
 // #define MOTOR2_ENCODER_A PB1
 // #define MOTOR2_ENCODER_B PB10
 
+// ---- AS5600 / HW-993 (homing steering) ----
+// JANGAN set HAS_AS5600 1 sebelum: (1) pin I2C di bawah diputuskan sesuai wiring,
+// (2) STEER_ZERO_DEG, AS5600_SIGN, AS5600_TO_QUAD dikalibrasi. Zero yang salah
+// membuat roda dianggap lurus padahal tidak. Kalau sensor tidak terbaca, homing
+// otomatis jatuh ke reed switch.
+#define HAS_AS5600 0
+#define AS5600_SDA PB11        // TBD (kandidat I2C2; cek konflik solenoidGrip)
+#define AS5600_SCL PB10        // TBD
+// +1 kalau arah sudut sensor sama dengan kuadratur, -1 kalau berlawanan.
+#define AS5600_SIGN 1.0f
+// Faktor dari sudut sensor ke sudut poros kuadratur:
+//   1.0  kalau sensor di poros yang sama dengan encoder kuadratur
+//   1/G  kalau sensor di poros motor dan encoder kuadratur di roda (G = rasio gearbox)
+//   G    kalau sensor di roda dan encoder kuadratur di poros motor
+#define AS5600_TO_QUAD 1.0f
+// Sudut mentah sensor (derajat) saat roda lurus. Hasil kalibrasi sekali.
+#define STEER_ZERO_DEG 0.0f
+
 // MOTOR PINS
 #define MOTOR1_IN_A PA6
 #define MOTOR1_IN_B PB1

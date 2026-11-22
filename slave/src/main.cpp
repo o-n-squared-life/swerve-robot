@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include "config.h"
+#include "as5600.h"
 
 #define DRIVE_CMD_TIMEOUT 500  // ms, auto-stop kalau tidak ada command
 #define TICKS_PER_REV 320.0
@@ -45,6 +46,10 @@ void setup()
   TEENSY_SERIAL.setRx(PB7);
   TEENSY_SERIAL.setTx(PB6);
   TEENSY_SERIAL.begin(115200);
+
+#if HAS_AS5600
+  as5600Begin();
+#endif
 
   // Steering encoder
   pinMode(MOTOR1_ENCODER_A, INPUT);
@@ -151,9 +156,46 @@ void readSerialCommand()
   }
 }
 
+#if HAS_AS5600
+// Dipanggil sekali saat boot. Kalau sensor terbaca, counter kuadratur
+// langsung di-set dari sudut absolut, roda tidak bergerak.
+bool homeFromAbsolute()
+{
+  int raw = as5600RawCount();
+  if (raw < 0) return false;
+  const float deg = as5600SteerDeg(raw);
+  noInterrupts();
+  pos[0] = lroundf(deg / 360.0f * TICKS_PER_REV);
+  interrupts();
+  Serial.print("[HOME] AS5600 sudut awal: ");
+  Serial.println(deg, 2);
+  // Cross-check: reed aktif (LOW) berarti roda lurus, sudut seharusnya dekat 0.
+  if (digitalRead(REED_SWITCH) == LOW && fabsf(deg) > 5.0f)
+  {
+    Serial.println("[HOME] peringatan: reed aktif tapi sudut AS5600 jauh dari 0, cek kalibrasi");
+  }
+  return true;
+}
+#endif
+
 void homing()
 {
   if (homingDone) return;
+
+#if HAS_AS5600
+  // Coba sekali. Kalau gagal, lanjut ke homing reed switch di bawah.
+  static bool triedAbs = false;
+  if (!triedAbs)
+  {
+    triedAbs = true;
+    if (homeFromAbsolute())
+    {
+      homingDone = true;
+      return;
+    }
+    Serial.println("[HOME] AS5600 tidak terbaca, pakai reed switch");
+  }
+#endif
 
   if (digitalRead(REED_SWITCH) == HIGH)
   {
